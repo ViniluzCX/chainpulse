@@ -1,0 +1,7 @@
+_build
+deps
+cover
+doc
+tmp
+.env
+erl_crash.dump

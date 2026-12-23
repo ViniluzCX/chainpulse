@@ -4,3 +4,32 @@ services:
     env_file:
       - path: ./contracts/.env
         required: false
+
+  postgres:
+    image: postgres:18-alpine
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: postgres
+    volumes:
+      - postgres_data:/var/lib/postgresql
+    healthcheck:
+      test: ["CMD", "pg_isready", "-U", "postgres"]
+      interval: 2s
+      timeout: 5s
+      retries: 15
+
+  indexer:
+    build: ./indexer
+    env_file:
+      - path: ./indexer/.env
+        required: false
+    # Local development credentials; these take precedence over indexer/.env.
+    environment:
+      DATABASE_URL: ecto://postgres:postgres@postgres/chainpulse_dev
+      TEST_DATABASE_URL: ecto://postgres:postgres@postgres/chainpulse_test
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+volumes:
+  postgres_data:
