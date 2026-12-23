@@ -34,6 +34,8 @@ defmodule ChainpulseIndexer.MixProject do
       {:postgrex, "~> 0.19"},
       {:jason, "~> 1.4"},
       {:websockex, "~> 0.4"},
+      {:broadway, "~> 1.2"},
+      {:mox, "~> 1.2", only: :test},
       {:dotenv, "~> 3.1", only: [:dev, :test], runtime: false}
     ]
   end

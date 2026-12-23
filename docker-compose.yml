@@ -6,12 +6,12 @@ services:
         required: false
 
   postgres:
-    image: postgres:18-alpine
+    image: postgres:19-alpine
     environment:
       POSTGRES_USER: postgres
       POSTGRES_PASSWORD: postgres
     volumes:
-      - postgres_data:/var/lib/postgresql
+      - postgres19_data:/var/lib/postgresql
     healthcheck:
       test: ["CMD", "pg_isready", "-U", "postgres"]
       interval: 2s
@@ -32,4 +32,4 @@ services:
         condition: service_healthy
 
 volumes:
-  postgres_data:
+  postgres19_data:

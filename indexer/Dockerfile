@@ -1,4 +1,4 @@
-FROM elixir:1.20.5-otp-28-slim
+FROM elixir:1.20.5-otp-29-slim
 
 # The slim image has no CA certificates, which Hex needs to verify TLS.
 RUN apt-get update \
