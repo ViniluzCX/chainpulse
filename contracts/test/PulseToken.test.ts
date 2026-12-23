@@ -1,6 +1,7 @@
-import { loadFixture } from "@nomicfoundation/hardhat-toolbox/network-helpers";
 import { expect } from "chai";
-import { ethers } from "hardhat";
+import { network } from "hardhat";
+
+const { ethers, networkHelpers } = await network.create();
 
 describe("PulseToken", () => {
   const INITIAL_SUPPLY = ethers.parseUnits("1000000", 18);
@@ -13,21 +14,21 @@ describe("PulseToken", () => {
   }
 
   it("has the expected name and symbol", async () => {
-    const { token } = await loadFixture(deployFixture);
+    const { token } = await networkHelpers.loadFixture(deployFixture);
 
     expect(await token.name()).to.equal("PulseToken");
     expect(await token.symbol()).to.equal("PULSE");
   });
 
   it("mints the initial supply to the deployer", async () => {
-    const { token, deployer } = await loadFixture(deployFixture);
+    const { token, deployer } = await networkHelpers.loadFixture(deployFixture);
 
     expect(await token.totalSupply()).to.equal(INITIAL_SUPPLY);
     expect(await token.balanceOf(deployer.address)).to.equal(INITIAL_SUPPLY);
   });
 
   it("emits Transfer on transfer", async () => {
-    const { token, deployer, other } = await loadFixture(deployFixture);
+    const { token, deployer, other } = await networkHelpers.loadFixture(deployFixture);
 
     const tx = token.transfer(other.address, AMOUNT);
 
@@ -35,6 +36,7 @@ describe("PulseToken", () => {
       .to.emit(token, "Transfer")
       .withArgs(deployer.address, other.address, AMOUNT);
     await expect(tx).to.changeTokenBalances(
+      ethers,
       token,
       [deployer, other],
       [-AMOUNT, AMOUNT],
@@ -42,7 +44,7 @@ describe("PulseToken", () => {
   });
 
   it("emits Approval on approve", async () => {
-    const { token, deployer, other } = await loadFixture(deployFixture);
+    const { token, deployer, other } = await networkHelpers.loadFixture(deployFixture);
 
     await expect(token.approve(other.address, AMOUNT))
       .to.emit(token, "Approval")

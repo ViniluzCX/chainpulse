@@ -1,13 +1,8 @@
-import { ethers } from "hardhat";
+import { network } from "hardhat";
 
-async function main() {
-  const token = await ethers.deployContract("PulseToken");
-  await token.waitForDeployment();
+const { ethers } = await network.create();
 
-  console.log(`PulseToken deployed to ${await token.getAddress()}`);
-}
+const token = await ethers.deployContract("PulseToken");
+await token.waitForDeployment();
 
-main().catch((error) => {
-  console.error(error);
-  process.exitCode = 1;
-});
+console.log(`PulseToken deployed to ${await token.getAddress()}`);
