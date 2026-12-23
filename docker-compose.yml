@@ -1,46 +1,100 @@
-services:
-  contracts:
-    build: ./contracts
-    env_file:
-      - path: ./contracts/.env
-        required: false
+# Local development. Values come from .env when present (see .env.example); the
+# defaults are development credentials, never to be used anywhere else.
+# Ports are published on 127.0.0.1 only.
+name: chainpulse
 
+services:
   postgres:
     image: postgres:19-alpine
     environment:
-      POSTGRES_USER: postgres
-      POSTGRES_PASSWORD: postgres
+      POSTGRES_USER: ${POSTGRES_USER:-postgres}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-postgres}
+      POSTGRES_DB: ${POSTGRES_DB:-chainpulse_dev}
+    ports:
+      - "127.0.0.1:5432:5432"
     volumes:
       - postgres19_data:/var/lib/postgresql
     healthcheck:
-      test: ["CMD", "pg_isready", "-U", "postgres"]
+      test: ["CMD-SHELL", "pg_isready -U $$POSTGRES_USER -d $$POSTGRES_DB"]
       interval: 2s
       timeout: 5s
       retries: 15
+    networks: [chainpulse]
+
+  hardhat-node:
+    build: ./contracts
+    image: chainpulse-contracts
+    # Rebuild on `up`, so it never runs stale code.
+    pull_policy: build
+    ports:
+      - "127.0.0.1:8545:8545"
+    healthcheck:
+      test:
+        - CMD
+        - curl
+        - -sf
+        - -H
+        - "Content-Type: application/json"
+        - -d
+        - '{"jsonrpc":"2.0","method":"eth_blockNumber","params":[],"id":1}'
+        - http://localhost:8545
+      interval: 2s
+      timeout: 5s
+      retries: 30
+    networks: [chainpulse]
+
+  deploy-contracts:
+    # The image hardhat-node builds. Only one service builds it: two builds of
+    # the same tag would recreate the node, and reset the chain, on every `up`.
+    image: chainpulse-contracts
+    pull_policy: never
+    command: sh scripts/deploy-local.sh
+    restart: "no"
+    environment:
+      HARDHAT_NODE_URL: http://hardhat-node:8545
+      CONTRACT_ADDRESS_FILE: /shared/contract-address
+    volumes:
+      - contract_data:/shared
+    depends_on:
+      hardhat-node:
+        condition: service_healthy
+    networks: [chainpulse]
 
   indexer:
     build: ./indexer
-    env_file:
-      - path: ./indexer/.env
-        required: false
-    # Local development credentials; these take precedence over indexer/.env.
+    pull_policy: build
     environment:
-      DATABASE_URL: ecto://postgres:postgres@postgres/chainpulse_dev
-      TEST_DATABASE_URL: ecto://postgres:postgres@postgres/chainpulse_test
+      DATABASE_URL: ecto://${POSTGRES_USER:-postgres}:${POSTGRES_PASSWORD:-postgres}@postgres:5432/${POSTGRES_DB:-chainpulse_dev}
+      TEST_DATABASE_URL: ecto://${POSTGRES_USER:-postgres}:${POSTGRES_PASSWORD:-postgres}@postgres:5432/chainpulse_test
+      RPC_URL: ${RPC_URL:-ws://hardhat-node:8545}
+      # When empty, the address written by deploy-contracts is used.
+      CONTRACT_ADDRESS: ${CONTRACT_ADDRESS:-}
+      CONTRACT_ADDRESS_FILE: /shared/contract-address
+      PULSE_TOKEN_START_BLOCK: ${PULSE_TOKEN_START_BLOCK:-0}
+    volumes:
+      - contract_data:/shared:ro
     depends_on:
       postgres:
         condition: service_healthy
+      deploy-contracts:
+        condition: service_completed_successfully
+    networks: [chainpulse]
 
   api:
     build: ./api
+    pull_policy: build
     environment:
-      DATABASE_URL: postgres://postgres:postgres@postgres:5432/chainpulse_dev
+      DATABASE_URL: postgres://${POSTGRES_USER:-postgres}:${POSTGRES_PASSWORD:-postgres}@postgres:5432/${POSTGRES_DB:-chainpulse_dev}
+      PORT: "8080"
+      CORS_ORIGINS: ${CORS_ORIGINS:-*}
     ports:
       - "127.0.0.1:8080:8080"
     depends_on:
       postgres:
         condition: service_healthy
+    networks: [chainpulse]
 
+  # Only for `make test`.
   api-test:
     image: golang:1.27.5-alpine
     profiles: [test]
@@ -49,11 +103,16 @@ services:
       - ./api:/src:ro
     environment:
       # Tests create and drop their own schema inside this database.
-      TEST_DATABASE_URL: postgres://postgres:postgres@postgres:5432/postgres
+      TEST_DATABASE_URL: postgres://${POSTGRES_USER:-postgres}:${POSTGRES_PASSWORD:-postgres}@postgres:5432/postgres
     command: go test ./...
     depends_on:
       postgres:
         condition: service_healthy
+    networks: [chainpulse]
+
+networks:
+  chainpulse:
 
 volumes:
   postgres19_data:
+  contract_data:
