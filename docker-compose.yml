@@ -1,0 +1,6 @@
+services:
+  contracts:
+    build: ./contracts
+    env_file:
+      - path: ./contracts/.env
+        required: false
