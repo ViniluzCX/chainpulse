@@ -111,4 +111,4 @@ Mais em [docs/](docs/).
 
 ## Licença
 
-MIT
+[MIT](LICENSE)
