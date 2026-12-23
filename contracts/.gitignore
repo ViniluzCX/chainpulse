@@ -3,3 +3,4 @@ artifacts
 cache
 types
 .env
+ignition/deployments
