@@ -106,7 +106,25 @@ Ao final do projeto, o ChainPulse será capaz de:
 
 ## Como Rodar
 
-> Instruções serão adicionadas conforme cada serviço for implementado.
+Só é preciso ter Docker e `make`.
+
+```bash
+make up      # sobe PostgreSQL, nó Hardhat local, deploy do contrato, indexador e API
+make logs    # acompanha os logs
+make test    # roda os testes de cada componente, em containers
+make down    # para tudo
+make reset   # apaga os dados e sobe de novo
+```
+
+A API fica em <http://localhost:8080> e o nó local em <http://localhost:8545>. As portas só são publicadas em `127.0.0.1`. As credenciais padrão são apenas para desenvolvimento; para mudá-las, copie [.env.example](.env.example) para `.env`.
+
+> A chain local não é persistida, mas o banco é. Depois de um `make down` (ou de reiniciar o Docker ou o nó), use `make reset`: senão o banco mistura dados da chain antiga com os da nova.
+
+Para deploy na Sepolia, preencha `contracts/.env` e rode:
+
+```bash
+docker compose run --rm --build --no-deps --env-from-file contracts/.env hardhat-node npm run deploy:sepolia
+```
 
 ## Licença
 
