@@ -111,4 +111,4 @@ More in [docs/](docs/) (in Portuguese).
 
 ## License
 
-MIT
+[MIT](LICENSE)
