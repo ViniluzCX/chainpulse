@@ -1,6 +1,9 @@
-FROM node:26-slim
+FROM node:26-alpine
 
-RUN mkdir /app && chown node:node /app
+# Used by the node healthcheck.
+RUN apk add --no-cache curl
+
+RUN mkdir /app /shared && chown node:node /app /shared
 WORKDIR /app
 USER node
 
@@ -11,4 +14,5 @@ COPY --chown=node:node . .
 # Downloads the Solidity compiler at build time.
 RUN npx hardhat build
 
-CMD ["npm", "test"]
+EXPOSE 8545
+CMD ["npx", "hardhat", "node", "--hostname", "0.0.0.0"]

@@ -5,9 +5,9 @@ See [docs/ARCHITECTURE.md](../docs/ARCHITECTURE.md).
 
 ## Running
 
-Set `ETHEREUM_WS_URL` in `.env`, and the contract address and deployment block
-in `config/dev.exs`. From the repository root:
+From the repository root, `make up` runs the indexer against the local Hardhat
+node, and `make test` runs the tests.
 
-    docker compose run --rm --build indexer mix test
-    docker compose run --rm --build indexer mix ecto.setup
-    docker compose up --build indexer
+To index another chain, set `RPC_URL`, `CONTRACT_ADDRESS` and
+`PULSE_TOKEN_START_BLOCK` in the root `.env` (see `.env.example`), then run
+`make reset`, which erases the local data.

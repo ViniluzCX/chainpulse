@@ -5,11 +5,8 @@ pgx, without frameworks or ORM.
 
 ## Running
 
-From the repository root. The indexer owns the database schema, so run its
-migrations first:
-
-    docker compose run --rm --build indexer mix ecto.setup
-    docker compose up --build api
+From the repository root, `make up` starts the whole stack. The indexer owns the
+database schema and runs its migrations when it starts.
 
 The API listens on <http://localhost:8080>.
 

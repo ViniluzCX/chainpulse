@@ -5,7 +5,8 @@ config :chainpulse_indexer, ChainpulseIndexer.Repo,
   stacktrace: true,
   show_sensitive_data_on_connection_error: true
 
-# Replace with the deployed PulseToken address.
+# Defaults, overridden by CONTRACT_ADDRESS and PULSE_TOKEN_START_BLOCK
+# (see config/runtime.exs).
 config :chainpulse_indexer, :pulse_token_address, "0x0000000000000000000000000000000000000000"
 
 # Block of the contract deployment. Balances are only right when indexing starts

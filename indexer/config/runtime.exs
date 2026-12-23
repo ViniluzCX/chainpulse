@@ -17,4 +17,33 @@ database_url =
 
 config :chainpulse_indexer, ChainpulseIndexer.Repo, url: database_url
 
-config :chainpulse_indexer, ethereum_ws_url: System.get_env("ETHEREUM_WS_URL")
+# An empty variable counts as unset.
+env = fn name ->
+  case System.get_env(name) do
+    "" -> nil
+    value -> value
+  end
+end
+
+config :chainpulse_indexer, ethereum_ws_url: env.("RPC_URL") || env.("ETHEREUM_WS_URL")
+
+# Tests keep the values from config/test.exs.
+if config_env() != :test do
+  # Docker Compose shares the address of the local deployment through a file.
+  address =
+    env.("CONTRACT_ADDRESS") ||
+      with path when is_binary(path) <- env.("CONTRACT_ADDRESS_FILE"),
+           do: path |> File.read!() |> String.trim()
+
+  if address do
+    unless address =~ ~r/\A0x[0-9a-fA-F]{40}\z/ do
+      raise "invalid contract address: #{inspect(address)}"
+    end
+
+    config :chainpulse_indexer, :pulse_token_address, address
+  end
+
+  if start_block = env.("PULSE_TOKEN_START_BLOCK") do
+    config :chainpulse_indexer, :pulse_token_start_block, String.to_integer(start_block)
+  end
+end

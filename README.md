@@ -1,113 +1,114 @@
 # ChainPulse
 
-Indexador de blockchain em tempo real que monitora eventos de smart contracts na rede Ethereum, persiste os dados e os disponibiliza através de uma API REST.
+**English** · [Português](README.pt-BR.md)
 
-## O Problema
+Real time blockchain indexer: it follows a smart contract on Ethereum, stores its events in PostgreSQL and serves them through a REST API.
 
-Blockchains são append-only logs distribuídos. Consultar dados diretamente de um nó Ethereum é lento, limitado e não permite queries complexas. Projetos como Etherscan, Dune Analytics e The Graph existem para resolver exatamente isso: transformar dados on-chain em dados consultáveis.
+## Why
 
-O ChainPulse resolve esse problema em escala menor — monitora contratos específicos, captura seus eventos em tempo real via WebSocket, e persiste tudo em PostgreSQL para consulta rápida.
+Reading data straight from an Ethereum node is slow and does not allow rich queries. Etherscan, Dune and The Graph solve this by turning on-chain data into queryable data. ChainPulse does it on a small scale, for one ERC-20 token.
 
-## Visão Geral
-
-O projeto é composto por três serviços independentes, cada um escrito na linguagem que melhor se encaixa no seu papel:
+## Overview
 
 ```
-Ethereum (Sepolia Testnet)
+Ethereum node (local Hardhat or Sepolia)
         │
-        │ WebSocket (eventos em tempo real)
+        │ WebSocket (newHeads)
         ▼
 ┌──────────────────────────┐
-│   chainpulse-indexer     │
-│   (Elixir/OTP)           │
-│                          │
-│   • Escuta eventos       │
-│   • Processa blocos      │
-│   • Persiste no banco    │
+│   indexer (Elixir/OTP)   │
 └──────────┬───────────────┘
-           │
+           │ writes
            ▼
       PostgreSQL
-           │
-           │ leitura
+           │ reads
            ▼
 ┌──────────────────────────┐
-│   chainpulse-api         │
-│   (Go)                   │
-│                          │
-│   • REST API             │
-│   • Consulta de eventos  │
-│   • Saldos e histórico   │
+│   api (Go)               │──▶ REST
 └──────────────────────────┘
 ```
 
-O smart contract (Solidity) é deployado na testnet e serve como fonte dos eventos que o indexador captura.
+The services only talk to each other through the database.
 
-## Stack
-
-| Componente | Linguagem | Papel |
+| Component | Technology | Role |
 |---|---|---|
-| Smart Contracts | Solidity | Token ERC-20, emissão de eventos on-chain |
-| Indexador | Elixir/OTP | Captura e processamento de eventos em tempo real |
-| API | Go | Servir dados indexados via REST |
-| Banco de Dados | PostgreSQL | Persistência dos eventos e estado processado |
-| Deploy de Contratos | Hardhat | Compilação, testes e deploy na testnet |
+| Smart contract | Solidity, Hardhat | ERC-20 token (PulseToken), tests and deploy |
+| Indexer | Elixir/OTP, Broadway | Follows new blocks and stores `Transfer` events |
+| API | Go, `net/http`, pgx | Serves the indexed data |
+| Database | PostgreSQL | Blocks, transfers and balances |
 
-## Estrutura do Repositório
+## Getting started
+
+You only need Docker and `make`.
+
+```bash
+make up      # start PostgreSQL, a local Hardhat node, the contract deploy, the indexer and the API
+make logs    # follow the logs
+make test    # run the tests of every component, in containers
+make down    # stop everything
+make reset   # erase the data and start again
+```
+
+```bash
+curl http://localhost:8080/api/v1/stats
+```
+
+The API listens on <http://localhost:8080> and the local node on <http://localhost:8545>. Ports are only published on `127.0.0.1`. The default credentials are for development only; to change them, copy [.env.example](.env.example) to `.env`.
+
+> The local chain is not persisted, but the database is. After `make down` (or restarting Docker or the node), run `make reset`, otherwise the database mixes data from the old chain and the new one.
+
+## API
+
+| Route | Returns |
+|---|---|
+| `GET /health` | API and database status |
+| `GET /api/v1/transfers?page=1&per_page=20&address=0x…` | Transfers, newest first, optionally of one address |
+| `GET /api/v1/balances/{address}` | Balance of an address |
+| `GET /api/v1/stats` | Total transfers, last block and unique addresses |
+
+uint256 amounts are sent as strings. Details in [api/README.md](api/README.md).
+
+## Sepolia
+
+To deploy the contract, copy `contracts/.env.example` to `contracts/.env`, fill it in with a throwaway testnet wallet and run:
+
+```bash
+docker compose run --rm --build --no-deps --env-from-file contracts/.env hardhat-node npm run deploy:sepolia
+```
+
+To index it, set `RPC_URL` (WebSocket), `CONTRACT_ADDRESS` and `PULSE_TOKEN_START_BLOCK` (the deploy block) in the root `.env`, then run `make reset`.
+
+## Features
+
+- Reconnects with exponential backoff and fills the gap of missed blocks
+- Saving a block twice is safe, and a block replaced by a reorg is reverted
+- Structured logs in the API
+
+Not implemented yet: `Approval` events and metrics.
+
+## Repository layout
 
 ```
 chainpulse/
-├── contracts/          # Smart contracts (Solidity + Hardhat)
-│   ├── contracts/      # Código Solidity
-│   ├── scripts/        # Scripts de deploy
-│   ├── test/           # Testes dos contratos
-│   └── hardhat.config.js
-│
-├── indexer/            # Indexador (Elixir/OTP)
+├── contracts/            # Smart contracts (Solidity + Hardhat)
+│   ├── contracts/        # PulseToken.sol
+│   ├── ignition/         # Local deploy module
+│   ├── scripts/          # Deploy scripts
+│   └── test/
+├── indexer/              # Indexer (Elixir/OTP)
 │   ├── lib/
-│   │   ├── chainpulse/
-│   │   │   ├── application.ex
-│   │   │   ├── block_watcher.ex      # GenServer - monitora novos blocos
-│   │   │   ├── event_processor.ex    # Broadway - processa eventos
-│   │   │   └── chain_state.ex        # GenServer - estado da chain
-│   │   └── chainpulse.ex
-│   └── mix.exs
-│
-├── api/                # API REST (Go)
-│   ├── cmd/
-│   │   └── server/
-│   │       └── main.go
-│   ├── internal/
-│   │   ├── handler/
-│   │   ├── repository/
-│   │   └── model/
-│   └── go.mod
-│
-├── docs/               # Documentação adicional
-│   ├── ARCHITECTURE.md
-│   └── DECISIONS.md
-│
-└── README.md
+│   ├── priv/repo/        # Database migrations (the schema owner)
+│   └── test/
+├── api/                  # REST API (Go)
+│   ├── cmd/server/
+│   └── internal/
+├── docs/                 # ARCHITECTURE.md, DECISIONS.md
+├── docker-compose.yml
+└── Makefile
 ```
 
-## Resultado Esperado
+More in [docs/](docs/) (in Portuguese).
 
-Ao final do projeto, o ChainPulse será capaz de:
-
-1. **Deploy de contrato** — Um token ERC-20 deployado na testnet Sepolia com eventos de `Transfer` e `Approval`
-2. **Indexação em tempo real** — O serviço Elixir conecta ao nó via WebSocket, detecta novos blocos, filtra eventos do contrato e persiste no PostgreSQL
-3. **Resiliência** — Se a conexão com o nó cair, o Supervisor do OTP reinicia o processo e ele reconecta a partir do último bloco processado
-4. **API de consulta** — Endpoints REST em Go para consultar:
-   - Histórico de transferências de um endereço
-   - Saldo atual de um endereço
-   - Estatísticas gerais (total de transfers, volume, holders)
-   - Eventos recentes em tempo real
-5. **Observabilidade** — Logs estruturados e métricas básicas de cada serviço
-
-## Como Rodar
-
-> Instruções serão adicionadas conforme cada serviço for implementado.
-
-## Licença
+## License
 
 MIT
